@@ -43,6 +43,7 @@ class Visitor(ast.NodeVisitor):
         self.errors.extend(check_for_comparison_methods(node))
         self.errors.extend(check_for_read_table(node))
         self.errors.extend(check_for_merge(node))
+        self.errors.extend(check_for_apply_axis_1(node))
 
     def visit_Subscript(self, node):
         """
@@ -398,6 +399,36 @@ def check_for_merge(node: ast.Call) -> List:
     return []
 
 
+def check_for_apply_axis_1(node: ast.Call) -> List:
+    """Check AST for .apply() calls with axis=1 parameter.
+
+    Disapproved:
+        df.apply(lambda x: x['col1'] + x['col2'], axis=1)
+        df.apply(func, axis=1)
+
+    Approved:
+        df['result'] = df['col1'] + df['col2']  # vectorized
+        df.apply(lambda x: x.sum())  # axis=0 (default)
+        df.apply(lambda x: x + 1)  # column-wise operation
+
+    Error/warning message to recommend vectorized operations instead of
+    row-wise .apply() which is inefficient.
+
+    Args:
+        node (ast.Call): An AST node of type Call
+
+    Returns:
+        errors (List): list of errors of type PD016 with line number and column offset
+    """
+    # Check if this is a method call with attribute 'apply'
+    if isinstance(node.func, ast.Attribute) and node.func.attr == "apply":
+        # Check keyword arguments for axis=1
+        for kw in node.keywords:
+            if kw.arg == "axis" and hasattr(kw.value, "value") and kw.value.value == 1:
+                return [PD016(node.lineno, node.col_offset)]
+    return []
+
+
 def check_for_df(node: ast.Name) -> List:
     """
     Check for variables named `df`
@@ -456,6 +487,11 @@ PD013 = VetError(
 PD015 = VetError(
     message="PD015 Use '.merge' method instead of 'pd.merge' function. "
     "They have equivalent functionality."
+)
+
+PD016 = VetError(
+    message="PD016 '.apply(axis=1)' is inefficient; prefer vectorized operations, "
+    "built-in methods, or '.assign()'"
 )
 
 PD901 = VetError(

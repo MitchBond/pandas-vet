@@ -44,5 +44,8 @@ PD013
 PD015
 : Use '.merge' method instead of 'pd.merge' function. They have equivalent functionality.
 
+PD016
+: '.apply(axis=1)' is inefficient; prefer vectorized operations, built-in methods, or '.assign()'
+
 PD901
 : 'df' is a bad variable name. Be kinder to your future self.
